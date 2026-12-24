@@ -3457,7 +3457,8 @@ async function enterSession(){
  try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(sessionInfo))}catch(e){}
  syncVersion=(typeof res.version==='number')?res.version:0;
  let needInitialSave=false;
- if(res.data==null){
+ const dataEmpty=res.data==null||(typeof res.data==='object'&&!Array.isArray(res.data)&&Object.keys(res.data).length===0);
+ if(res.data==null||(dataEmpty&&sessionInfo.seed_allowed)){
   if(sessionInfo.seed_allowed){
    applySchoolState(JSON.parse(JSON.stringify(SEED_SCHOOL_STATE)));
   }else{
