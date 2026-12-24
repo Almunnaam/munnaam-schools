@@ -11,9 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="المُنّعَم للمدارس">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
-<link rel="icon" type="image/png" sizes="512x512" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--turq:#04BDDC;--dark:#163B45;--card:#F0FAFC;--line:#d7eef3;--red:#c0392b;--amber:#e67e22;--green:#1e9e6a;--grey:#7a8b91}
 *{box-sizing:border-box;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif}
@@ -354,6 +354,7 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 <div class="sec" data-view="permits" id="secPermits"><span class="ic">🚪</span>إذن الخروج والغياب بإذن<small>يُسجَّل في حضور الطالب تلقائياً</small></div>
 <div class="sec" data-view="certificate" id="secCertificate"><span class="ic">🏆</span>شهادة نهاية الفترة والأوائل<small>صحيفة رسمية للطباعة وترتيب أوائل الفصل</small></div>
 <div class="sec" data-view="settings" id="secSettings"><span class="ic">⚙️</span>إعدادات المدرسة<small>الاسم والشعار والسنة والمواد والترحيل</small></div>
+<div class="sec" data-view="publicboard" id="secPublicBoard"><span class="ic">📣</span>لوحة الطلاب العامة<small>كود المدرسة والملاحظات والامتحانات والأوائل المنشورة للطلاب</small></div>
 <div class="sec" data-view="accounts" id="secAccounts"><span class="ic">👥</span>حسابات وصلاحيات<small>حساب كل موظف بدوره وجهازه</small></div>
 </div>
 <div class="note" id="soonNote" style="display:none;margin-top:12px"></div>
@@ -477,6 +478,7 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 <section class="view card" id="view-permits"><h2>إذن الخروج والغياب بإذن</h2><div id="permitsBody"></div></section>
 <section class="view card" id="view-certificate"><h2>شهادة نهاية الفترة والأوائل</h2><div id="certificateBody"></div></section>
 <section class="view card" id="view-settings"><h2>إعدادات المدرسة</h2><div id="settingsBody"></div></section>
+<section class="view card" id="view-publicboard"><h2>لوحة الطلاب العامة</h2><div id="publicBoardBody"></div></section>
 <section class="view card" id="view-accounts"><h2>حسابات وصلاحيات</h2><div id="accountsBody"></div></section>
 
 <section class="view card" id="view-fees">
@@ -642,6 +644,7 @@ function applyRoleUI(){
  show('#secCertificate',role==='director'||role==='secretary');
  show('#secSettings',role==='director');
  show('#secAccounts',role==='director');
+ show('#secPublicBoard',role==='director'||role==='secretary');
  const canStaff=role==='director'||role==='secretary';
  $('attTabStaff').style.display=canStaff?'':'none';
 }
@@ -722,6 +725,8 @@ function applyNav(st,opts){
   renderCertificate();
  }else if(st.screen==='settings'){
   renderSettings();
+ }else if(st.screen==='publicboard'){
+  renderPublicBoard();
  }else if(st.screen==='accounts'){
   renderAccounts();
  }else if(st.screen==='teachers'){
@@ -3126,7 +3131,7 @@ async function logoutAccount(){
  const token=sessionInfo?sessionInfo.token:null;
  stopSync();
  sessionInfo=null;currentAccountId=null;currentRole=null;previewRole='director';
- CURRENT_TEACHER_ID=null;loginMsg='';
+ CURRENT_TEACHER_ID=null;loginMsg='';publicCodeCache=null;
  try{sessionStorage.removeItem(SESSION_KEY)}catch(e){}
  const u=$('loginUsername'),c=$('loginCode');if(u)u.value='';if(c)c.value='';
  /* مسح بيانات المدرسة من الشاشة والذاكرة الظاهرة بعد الخروج */
@@ -3203,6 +3208,106 @@ function toggleAccount(id){
 }
 applySchoolName();
 renderNotifs();renderClasses();renderFees();loadStaffAttendance();
+
+/* ===== لوحة الطلاب العامة: ما يراه الطالب بكود المدرسة في تطبيق المُنّعَم للتعَلم =====
+   النشر صريح فقط: ملاحظات عامة تكتبها الإدارة هنا، وجدول الامتحانات والأوائل
+   بمفتاحي نشر. لا بيانات خاصة ولا أرقام هواتف تخرج إلى اللوحة. */
+let publicBoard={notes:[],publishExams:false,publishResults:false,results:[]};
+let publicCodeCache=null,pendingBoardMsg='';
+function normalizePublicBoard(v){
+ const b=_isObj(v)?v:{};
+ return {notes:_isArr(b.notes)?b.notes.filter(n=>_isObj(n)&&n.title):[],
+  publishExams:!!b.publishExams,publishResults:!!b.publishResults,
+  results:_isArr(b.results)?b.results:[]};
+}
+function canPublicBoard(){return role==='director'||role==='secretary'}
+async function loadPublicCode(){
+ if(!sessionInfo||!canPublicBoard())return;
+ try{
+  const res=await schoolRpc('school_public_code',{p_token:sessionInfo.token});
+  if(res&&res.ok){publicCodeCache=res.public_code;renderPublicBoard()}
+ }catch(e){}
+}
+async function regeneratePublicCode(){
+ if(!canPublicBoard()||!sessionInfo)return false;
+ if(!confirm('إصدار كود عام جديد؟ الكود الحالي يتوقف فوراً ويحتاج الطلاب الكود الجديد.'))return false;
+ try{
+  const res=await schoolRpc('school_regenerate_public_code',{p_token:sessionInfo.token});
+  if(res&&res.ok){publicCodeCache=res.public_code;
+   pendingBoardMsg='<div class="ok">أُصدر كود عام جديد: <b>'+escHtml(publicCodeCache)+'</b> — وزّعيه على الطلاب، والكود القديم توقف.</div>';
+   renderPublicBoard();return true}
+  pendingBoardMsg='<div class="note">تعذّر إصدار كود جديد الآن.</div>';
+ }catch(e){pendingBoardMsg='<div class="note">تعذّر الاتصال بقاعدة المدارس، حاولي من جديد.</div>'}
+ renderPublicBoard();return false;
+}
+function boardResultsSnapshot(){
+ const out=[];
+ GRADES.forEach((g,i)=>{
+  const top=classRanking(i+1).filter(r=>r.total.max>0).slice(0,5);
+  if(top.length)out.push({className:g,students:top.map(r=>({name:r.s.n,score:r.total.score,max:r.total.max,pct:r.total.pct}))});
+ });
+ return out;
+}
+function renderPublicBoard(){
+ const b=$('publicBoardBody');if(!b)return;
+ if(!canPublicBoard()){b.innerHTML='<button class="back" onclick="goBack()">→ رجوع للأقسام</button><div class="note">لوحة الطلاب العامة للمدير والسكرتارية فقط.</div>';return}
+ if(publicCodeCache===null)loadPublicCode();
+ const notes=publicBoard.notes;
+ b.innerHTML='<button class="back" onclick="goBack()">→ رجوع للأقسام</button>'+
+ '<h3 style="margin:0 0 4px">لوحة الطلاب العامة</h3>'+
+ '<small class="hint">يدخلها أي طالب في مدرستك من تطبيق «المُنّعَم للتعَلم» بخيار «دخول بكود المدرسة»، ويرى فقط ما تنشرينه هنا: الملاحظات العامة وجدول الامتحانات والأوائل. لا بيانات خاصة ولا أرقام هواتف.</small>'+
+ (pendingBoardMsg?'<div style="margin:10px 0">'+pendingBoardMsg+'</div>':'')+
+ '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">كود المدرسة للطلاب</h3>'+
+ '<p style="font-size:26px;font-weight:800;letter-spacing:1px;margin:4px 0">'+escHtml(publicCodeCache||'…')+'</p>'+
+ '<small class="hint">وزّعي هذا الكود على طلاب المدرسة ليدخلوا به اللوحة العامة.</small>'+
+ '<p><button class="btn" onclick="regeneratePublicCode()">إصدار كود جديد وإلغاء الحالي</button></p></div>'+
+ '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">نشر جدول الامتحانات والأوائل</h3>'+
+ '<p><button class="btn'+(publicBoard.publishExams?' primary':'')+'" onclick="togglePublishExams()">'+(publicBoard.publishExams?'جدول الامتحانات منشور للطلاب ✓ — اضغطي لإلغاء النشر':'نشر جدول الامتحانات للطلاب')+'</button></p>'+
+ '<p><button class="btn'+(publicBoard.publishResults?' primary':'')+'" onclick="togglePublishResults()">'+(publicBoard.publishResults?'الأوائل منشورون للطلاب ✓ — اضغطي لإلغاء النشر':'نشر الأوائل للطلاب')+'</button></p>'+
+ '<small class="hint">الأوائل: أول خمسة في كل صف بالمجموع من كشف الدرجات، وتُحدَّث اللقطة عند كل نشر.</small></div>'+
+ '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">ملاحظة عامة جديدة</h3>'+
+ '<label>العنوان</label><input id="boardNoteTitle" placeholder="مثال: عطلة يوم الخميس">'+
+ '<label>النص</label><textarea id="boardNoteBody" rows="3" placeholder="اكتبي الملاحظة كما سيراها كل الطلاب…"></textarea>'+
+ '<p><button class="btn primary" onclick="addBoardNote()">نشر الملاحظة للطلاب</button></p><div id="boardNoteMsg"></div></div>'+
+ '<h3 style="margin:16px 0 4px">الملاحظات المنشورة</h3>'+
+ '<div style="margin-top:8px">'+(notes.map((n,i)=>
+  '<div class="list-row" style="cursor:default"><span><b>'+escHtml(n.title)+'</b>'+
+  (n.body?'<small>'+escHtml(n.body)+'</small>':'')+
+  '<small>'+escHtml(n.date||'')+'</small></span>'+
+  '<button class="btn" onclick="deleteBoardNote('+i+')">إلغاء النشر</button></div>').join('')
+  ||'<div class="note">لا ملاحظات منشورة بعد.</div>')+'</div>';
+ pendingBoardMsg='';
+}
+function togglePublishExams(){
+ if(!canPublicBoard())return false;
+ publicBoard.publishExams=!publicBoard.publishExams;
+ pendingBoardMsg='<div class="ok">'+(publicBoard.publishExams?'نُشر جدول الامتحانات للطلاب في اللوحة العامة.':'أُلغي نشر جدول الامتحانات.')+'</div>';
+ scheduleSave(300);renderPublicBoard();return true;
+}
+function togglePublishResults(){
+ if(!canPublicBoard())return false;
+ publicBoard.publishResults=!publicBoard.publishResults;
+ if(publicBoard.publishResults)publicBoard.results=boardResultsSnapshot();
+ pendingBoardMsg='<div class="ok">'+(publicBoard.publishResults?'نُشر الأوائل للطلاب في اللوحة العامة.':'أُلغي نشر الأوائل.')+'</div>';
+ scheduleSave(300);renderPublicBoard();return true;
+}
+function addBoardNote(){
+ if(!canPublicBoard())return false;
+ const title=($('boardNoteTitle').value||'').trim();
+ const body=($('boardNoteBody').value||'').trim();
+ if(!title){$('boardNoteMsg').innerHTML='<div class="note">اكتبي عنوان الملاحظة أولاً.</div>';return false}
+ publicBoard.notes.unshift({title:title.slice(0,120),body:body.slice(0,1000),date:todayISO()});
+ publicBoard.notes=publicBoard.notes.slice(0,30);
+ pendingBoardMsg='<div class="ok">نُشرت الملاحظة «'+escHtml(title)+'» للطلاب في اللوحة العامة.</div>';
+ scheduleSave(300);renderPublicBoard();return true;
+}
+function deleteBoardNote(i){
+ if(!canPublicBoard())return false;
+ const n=publicBoard.notes[i];if(!n)return false;
+ publicBoard.notes.splice(i,1);
+ pendingBoardMsg='<div class="ok">أُلغي نشر الملاحظة «'+escHtml(n.title)+'».</div>';
+ scheduleSave(300);renderPublicBoard();return true;
+}
 const ROLE_HINT={
 director:'المدير: يرى كل شيء، وتفاصيل الاشتراك والنسبة له وحده.',
 secretary:'السكرتارية: الطلاب وملف الطالب والحضور والأذونات وجداول المعلمين والامتحانات والإشعارات والصحيفة الشهرية والشهادات، وتحدد الدرجات المقررة للفصلين والمواد المقررة لكل صف وسنة وتعمّمها على كل طلبة الصف وتعدّل درجات الصحيفة قبل طباعتها دون تغيير كشف درجات المعلم، ودون الرسوم والرواتب وتفاصيل الاشتراك.',
@@ -3244,7 +3349,7 @@ const SCHOOL_STATE_KEYS=['classes','nextClassId','students','nextStudentId','not
  'feeStudents','staff','staffAtt','teacherSchedules','nextStaffId','distinguishedStudents',
  'studentGrades','studentExams','schoolSettings','studentProfiles','examSchedule','nextExamId',
  'permits','nextPermitId','officialSettingsByYearClass','lastOfficialYearByClass',
- 'certificateOverrides','staffAccounts','nextAccountId','attRecords'];
+ 'certificateOverrides','staffAccounts','nextAccountId','attRecords','publicBoard'];
 function collectSchoolState(){
  return {classes:classes,nextClassId:nextClassId,students:students,nextStudentId:nextStudentId,
   notifs:notifs,feeStudents:feeStudents,staff:staff,staffAtt:staffAtt,
@@ -3254,7 +3359,7 @@ function collectSchoolState(){
   examSchedule:examSchedule,nextExamId:nextExamId,permits:permits,nextPermitId:nextPermitId,
   officialSettingsByYearClass:officialSettingsByYearClass,
   lastOfficialYearByClass:lastOfficialYearByClass,certificateOverrides:certificateOverrides,
-  staffAccounts:staffAccounts,nextAccountId:nextAccountId,attRecords:attRecords};
+  staffAccounts:staffAccounts,nextAccountId:nextAccountId,attRecords:attRecords,publicBoard:publicBoard};
 }
 /* حالة فارغة سليمة البنية لمدرسة حقيقية جديدة: صفوف 1-9 بلا طلاب،
    بلا أي بيانات توضيحية. */
@@ -3271,7 +3376,7 @@ function emptySchoolState(school){
    subjects:['لغة عربية','لغة إنجليزية','رياضيات','علوم','تربية إسلامية']},
   studentProfiles:{},examSchedule:[],nextExamId:1,permits:[],nextPermitId:1,
   officialSettingsByYearClass:{},lastOfficialYearByClass:{},certificateOverrides:{},
-  staffAccounts:[],nextAccountId:1,attRecords:{}};
+  staffAccounts:[],nextAccountId:1,attRecords:{},publicBoard:{notes:[],publishExams:false,publishResults:false,results:[]}};
 }
 function _isArr(v){return Array.isArray(v)}
 function _isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -3306,6 +3411,7 @@ function applySchoolState(data){
  lastOfficialYearByClass=obj('lastOfficialYearByClass');
  certificateOverrides=obj('certificateOverrides');staffAccounts=arr('staffAccounts');
  attRecords=obj('attRecords');
+ publicBoard=normalizePublicBoard(d.publicBoard);
  const ss=_isObj(d.schoolSettings)?d.schoolSettings:{};
  schoolSettings={
   name:ss.name||empty.schoolSettings.name,
