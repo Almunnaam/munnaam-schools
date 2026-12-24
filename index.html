@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>المنعم للمدارس</title>
-<meta name="description" content="المنعم للمدارس — منظومة إدارة المدرسة">
+<title>المُنّعَم للمدارس</title>
+<meta name="description" content="المُنّعَم للمدارس — منظومة إدارة المدرسة">
 <meta name="theme-color" content="#04bddc">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="المنعم للمدارس">
+<meta name="apple-mobile-web-app-title" content="المُنّعَم للمدارس">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="icon.svg">
@@ -291,9 +291,9 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 </head>
 <body>
 <header>
-<h1>المنعم للمدارس</h1>
+<h1>المُنّعَم للمدارس</h1>
 <p>منظومة إدارة المدرسة</p>
-<span class="badge" id="appBadge">المنعم للمدارس</span> <span class="badge" id="demoBadge" style="display:none;background:#fff3cd;color:#8a6d00">بيانات تجريبية</span>
+<span class="badge" id="appBadge">المُنّعَم للمدارس</span> <span class="badge" id="demoBadge" style="display:none;background:#fff3cd;color:#8a6d00">بيانات تجريبية</span>
 </header>
 <main>
 
@@ -338,7 +338,7 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 </div>
 
 <div class="card" id="sectionsCard">
-<h2>المنعم للمدارس</h2>
+<h2>المُنّعَم للمدارس</h2>
 <div class="grid" id="sections">
 <div class="sec" data-view="students"><span class="ic">🎓</span>طلابي<small>صفوف المدرسة وطلابها</small></div>
 <div class="sec" data-view="attendance"><span class="ic">✅</span>الحضور والغياب<small>تسجيل يومي وتقارير</small></div>
@@ -591,7 +591,7 @@ function scrollTopOf(el){window.scrollTo(0,Math.max(0,el.getBoundingClientRect()
 let navState=null;
 /* جلسة الدخول: التطبيق يفتح على شاشة الدخول باسم الدخول والرمز أولاً،
    ولا دخول تلقائياً بأي حساب. الجلسة (الرمز token) في sessionStorage،
-   والتحقق والحالة من خادم مشروع «المنعم للمدارس» عبر RPC فقط. */
+   والتحقق والحالة من خادم مشروع «المُنّعَم للمدارس» عبر RPC فقط. */
 let currentAccountId=null,currentRole=null,accountsReady=false,loginMsg='';
 let sessionInfo=null; /* {token,role,name,username,teacher_id,school,seed_allowed} */
 /* معاينة الأدوار: المدير وحده يستطيع التنقل بين أقسام الأدوار الأربعة
@@ -3098,12 +3098,12 @@ function resetSessionNav(st){
  try{history.replaceState(navState,'')}catch(e){historyUsable=false}
  applyNav(navState);
 }
-/* الدخول الحقيقي: school_login في مشروع «المنعم للمدارس»، ثم جلب حالة
+/* الدخول الحقيقي: school_login في مشروع «المُنّعَم للمدارس»، ثم جلب حالة
    المدرسة وتطبيقها. لا تحقق محلياً من الرموز بعد الآن. */
 async function loginAccount(){
  const username=$('loginUsername').value.trim(),code=$('loginCode').value.trim().replace(/[\s-]/g,'');
  const fail=msg=>{loginMsg='<div class="note">'+msg+'</div>';$('loginMsg').innerHTML=loginMsg;return false};
- if(!schoolConfigured())return fail('قاعدة بيانات المدارس «المنعم للمدارس» قيد الإنشاء، فالدخول غير متاح بعد. جرّب لاحقاً.');
+ if(!schoolConfigured())return fail('قاعدة بيانات المدارس «المُنّعَم للمدارس» قيد الإنشاء، فالدخول غير متاح بعد. جرّب لاحقاً.');
  if(!username||!code)return fail('اكتب اسم الدخول والرمز أولاً.');
  const btn=$('loginBtn');if(btn)btn.disabled=true;
  try{
@@ -3208,7 +3208,7 @@ director:'المدير: يرى كل شيء، وتفاصيل الاشتراك و�
 secretary:'السكرتارية: الطلاب وملف الطالب والحضور والأذونات وجداول المعلمين والامتحانات والإشعارات والصحيفة الشهرية والشهادات، وتحدد الدرجات المقررة للفصلين والمواد المقررة لكل صف وسنة وتعمّمها على كل طلبة الصف وتعدّل درجات الصحيفة قبل طباعتها دون تغيير كشف درجات المعلم، ودون الرسوم والرواتب وتفاصيل الاشتراك.',
 accountant:'المحاسب: الطلاب والمعلمين فقط، وتفاصيل اشتراك 5% للمدير وحده.',
 teacher:'المعلم: يرى أسماء طلاب صفوفه فقط ويرى جدول امتحانات فصوله، دون أرقام هواتفهم ولا إضافة طلاب، وهو وحده من يعدّل درجات مادته ويحدد الطالب المميز لمادته، ودون الرسوم وحسابات المدرسة وتفاصيل الاشتراك.'};
-/* ===== الربط الحقيقي بمشروع Supabase المنفصل «المنعم للمدارس» =====
+/* ===== الربط الحقيقي بمشروع Supabase المنفصل «المُنّعَم للمدارس» =====
    هذا التطبيق وحده يرتبط بذلك المشروع، وعبر RPC فقط:
    POST {SUPABASE_URL}/rest/v1/rpc/<fn>
    بهيدرز apikey و Authorization: Bearer = المفتاح العام (publishable)
@@ -3511,7 +3511,7 @@ async function bootSchoolApp(){
  }
  if(!schoolConfigured()){
   const cm=$('configMsg');
-  if(cm)cm.innerHTML='<div class="note" style="margin-bottom:12px">قاعدة بيانات المدارس «المنعم للمدارس» قيد الإنشاء، فالدخول غير متاح بعد. سيعمل التطبيق فور ربطه بالمشروع الجديد.</div>';
+  if(cm)cm.innerHTML='<div class="note" style="margin-bottom:12px">قاعدة بيانات المدارس «المُنّعَم للمدارس» قيد الإنشاء، فالدخول غير متاح بعد. سيعمل التطبيق فور ربطه بالمشروع الجديد.</div>';
   const btn=$('loginBtn');if(btn)btn.disabled=true;
   updateLoginUI();
   return;
