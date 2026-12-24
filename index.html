@@ -37,7 +37,7 @@ th{background:#e3f6fa}
 .roles{display:flex;gap:8px;flex-wrap:wrap}
 .roles button,.btn{border:2px solid var(--turq);background:#fff;color:var(--dark);border-radius:12px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
 .roles button.on,.btn.primary{background:var(--turq);color:#fff}
-.account-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;letter-spacing:2px;color:#0399b5;background:#e3f6fa;border:1.5px dashed var(--turq);border-radius:9px;padding:2px 10px;direction:ltr;unicode-bidi:embed}
+.login-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.login-tabs button{border:2px solid var(--turq);background:#fff;color:var(--dark);border-radius:12px;padding:11px;font-size:16px;font-weight:800;cursor:pointer}.login-tabs button.on{background:var(--turq);color:#fff}.promo-box{background:linear-gradient(135deg,#04bddc,#0399b5);color:#fff;border-radius:16px;padding:18px;margin:14px 0;text-align:center}.promo-box h3{margin:0 0 8px;font-size:21px}.promo-box p{margin:0 0 14px;line-height:1.8}.promo-box a{display:inline-block;background:#fff;color:#0399b5;border-radius:12px;padding:11px 18px;font-weight:800;text-decoration:none}.public-section{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}.public-section h3{margin:0 0 12px;color:#0399b5}.public-code-box{background:#fff;border:2px solid var(--turq);border-radius:16px;padding:16px;margin:14px 0}.account-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;letter-spacing:2px;color:#0399b5;background:#e3f6fa;border:1.5px dashed var(--turq);border-radius:9px;padding:2px 10px;direction:ltr;unicode-bidi:embed}
 .session-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .account-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -298,7 +298,7 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 <main>
 
 <div class="card" id="loginCard">
-<h2>دخول الموظف</h2>
+<h2 id="loginTitle">دخول الموظف</h2><div class="login-tabs" id="loginTabs"><button type="button" id="loginTabEmployee" class="on" onclick="setLoginMode('employee')">موظف</button><button type="button" id="loginTabStudent" onclick="setLoginMode('student')">طالب</button></div>
 <div id="sessionBox"></div>
 <div id="previewSwitcher" style="display:none;margin-top:12px"></div>
 <div id="configMsg"></div>
@@ -311,8 +311,16 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 <div id="loginMsg"></div>
 <small class="hint">يدخل كل موظف باسم الدخول والرمز الذي أصدرته له الإدارة مكان كلمة السر، فيفتح حسابه بالدور الموكَّل إليه ويرى أقسامه وحده.</small>
 </div>
+<div id="studentLoginForm" style="display:none">
+<div><label>رمز المدرسة العام</label><input id="studentPublicCode" placeholder="••••••" dir="ltr" style="text-align:left" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter')loginStudentPublic()"></div>
+<p><button class="btn primary" id="studentLoginBtn" onclick="loginStudentPublic()">دخول الطالب</button></p>
+<div id="studentLoginMsg"></div>
+<small class="hint">يدخل أي طالب في المدرسة برمزها العام الذي تصدره الإدارة، ويرى المنشورات العامة فقط: ملاحظات المدرسة وجدول الامتحانات والنتائج النهائية والأوائل.</small>
+</div>
 <small class="hint" id="roleHint">المدير: يرى كل شيء، وتفاصيل الاشتراك والنسبة له وحده.</small>
 </div>
+
+<div class="card" id="publicStudentCard" style="display:none"><div id="publicStudentBody"></div></div>
 
 <div class="card" id="schoolNameCard" style="display:none">
 <h2 style="margin:0" class="school-name-text">مدرسة النور الأهلية — الخمس</h2>
@@ -505,7 +513,7 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 <div class="action-icon" onclick="openNotifPanel()"><span class="ic">✉️</span>كتابة إشعار جديد<small>اختبار أو تنبيه — لفصل تختاره</small></div>
 <div class="action-icon" onclick="openPrivateNote()"><span class="ic">💌</span>ملاحظة خاصة<small>لطالب واحد لديه التطبيق</small></div>
 </div>
-<div id="notifMsg"></div>
+<div id="publicCodeBox"></div><div id="notifMsg"></div>
 <label>كما سيراه الطالب في التطبيق — خانة «إشعارات مدرستي»</label>
 <small class="hint">تظهر فقط للطالب المرتبط بكود المدرسة.</small>
 <label>معاينة هاتف الطالب</label>
@@ -593,6 +601,7 @@ let navState=null;
    ولا دخول تلقائياً بأي حساب. الجلسة (الرمز token) في sessionStorage،
    والتحقق والحالة من خادم مشروع «المُنّعَم للمدارس» عبر RPC فقط. */
 let currentAccountId=null,currentRole=null,accountsReady=false,loginMsg='';
+let loginMode='employee',publicStudentData=null,publicStudentCode='246810',pendingPublicCodeMsg='';
 let sessionInfo=null; /* {token,role,name,username,teacher_id,school,seed_allowed} */
 /* معاينة الأدوار: المدير وحده يستطيع التنقل بين أقسام الأدوار الأربعة
    دون خروج ودخول بحساب آخر. أما الموظف الفعلي الداخل برمزه فيبقى
@@ -1067,13 +1076,14 @@ function refreshNotifTargets(){
  const nt=$('nTarget');if(!nt)return;
  const allowed=notifClasses();
  const prev=nt.value;
- nt.innerHTML=allowed.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
- if(allowed.some(c=>String(c.id)===prev))nt.value=prev;
+ nt.innerHTML=((typeof canMonthly==='function'&&canMonthly())?'<option value="public">كل طلاب المدرسة — إعلان عام</option>':'')+allowed.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
+ if(prev==='public'||allowed.some(c=>String(c.id)===prev))nt.value=prev;
 }
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 let previewStudentId=1;
 function setPreviewStudent(sid){previewStudentId=+sid;renderNotifs()}
 function renderNotifs(){
+ renderPublicCodeBox();
  const linked=students.filter(s=>s.src==='linked');
  if(!linked.some(s=>s.sid===previewStudentId))previewStudentId=linked.length?linked[0].sid:null;
  const sel=$('phoneStudentSelect');
@@ -1088,9 +1098,110 @@ function renderNotifs(){
  renderPhoneGrades(me);
  if(typeof renderPhoneExams==='function')renderPhoneExams(me);
 }
+
+/* ===== واجهة الطالب العامة ورمز المدرسة العام =====
+   الطالب لا يجلب حالة المدرسة أبداً؛ RPC school_student_public تعيد
+   المنشورات العامة وحدها بعد التحقق من رمز المدرسة العام على الخادم. */
+function setLoginMode(mode){
+ loginMode=mode==='student'?'student':'employee';
+ const emp=$('loginTabEmployee'),stu=$('loginTabStudent');
+ if(emp)emp.classList.toggle('on',loginMode==='employee');
+ if(stu)stu.classList.toggle('on',loginMode==='student');
+ const title=$('loginTitle');if(title)title.textContent=loginMode==='student'?'دخول الطالب':'دخول الموظف';
+ updateLoginUI();
+}
+function renderPublicCodeBox(){
+ const box=$('publicCodeBox');if(!box)return;
+ if(!canMonthly()){box.innerHTML='';return}
+ box.innerHTML='<div class="public-code-box"><h3 style="margin:0 0 6px">رمز دخول الطلاب العام</h3>'+
+ '<small class="hint">وزّعوه على طلاب المدرسة ليدخلوا واجهة الطالب العامة ويرَوا ملاحظات المدرسة وجدول الامتحانات والنتائج النهائية والأوائل فقط، بلا أي بيانات خاصة. تغيير الرمز أو إيقافه يلغي الرمز السابق فوراً بعد الحفظ.</small>'+
+ (pendingPublicCodeMsg?'<div style="margin:10px 0">'+pendingPublicCodeMsg+'</div>':'')+
+ '<p style="margin:10px 0">الرمز الحالي: '+(publicStudentCode?'<span class="account-code">'+escHtml(publicStudentCode)+'</span>':'<b>موقوف — لا دخول للطلاب</b>')+'</p>'+
+ '<div class="row"><div><label>رمز جديد من اختيار الإدارة (6 أرقام على الأقل)</label><input id="newPublicStudentCode" dir="ltr" style="text-align:left" inputmode="numeric" placeholder="••••••"></div></div>'+
+ '<p style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" onclick="savePublicStudentCode()">حفظ الرمز</button>'+
+ '<button type="button" class="btn" onclick="generatePublicStudentCode()">إصدار رمز جديد تلقائياً</button>'+
+ '<button type="button" class="btn" onclick="disablePublicStudentCode()">إيقاف دخول الطلاب</button></p></div>';
+ pendingPublicCodeMsg='';
+}
+function savePublicStudentCode(){
+ if(!canMonthly())return false;
+ const code=$('newPublicStudentCode').value.trim().replace(/[\s-]/g,'');
+ if(!/^[0-9]{6,12}$/.test(code)){pendingPublicCodeMsg='<div class="note">اكتب رمزاً من 6 إلى 12 رقماً.</div>';renderPublicCodeBox();return false}
+ publicStudentCode=code;
+ pendingPublicCodeMsg='<div class="ok">حُفظ رمز دخول الطلاب العام الجديد: <span class="account-code">'+escHtml(code)+'</span> — وزّعوه على الطلاب، والرمز السابق لم يعد يعمل.</div>';
+ renderPublicCodeBox();scheduleSave(100);return true;
+}
+function generatePublicStudentCode(){
+ if(!canMonthly())return false;
+ let code='';
+ do{code=generateAccountCode(null)}while(staffAccounts.some(a=>a.code===code));
+ publicStudentCode=code;
+ pendingPublicCodeMsg='<div class="ok">أُصدر رمز دخول طلاب عام جديد: <span class="account-code">'+escHtml(code)+'</span> — وزّعوه على الطلاب، والرمز السابق لم يعد يعمل.</div>';
+ renderPublicCodeBox();scheduleSave(100);return true;
+}
+function disablePublicStudentCode(){
+ if(!canMonthly())return false;
+ publicStudentCode='';
+ pendingPublicCodeMsg='<div class="ok">أُوقف دخول الطلاب بالرمز العام، ولن يعمل الرمز السابق.</div>';
+ renderPublicCodeBox();scheduleSave(100);return true;
+}
+async function loginStudentPublic(){
+ const code=$('studentPublicCode').value.trim().replace(/[\s-]/g,'');
+ const fail=msg=>{$('studentLoginMsg').innerHTML='<div class="note">'+msg+'</div>';return false};
+ if(!schoolConfigured())return fail('قاعدة بيانات المدارس غير متاحة بعد، جرّب لاحقاً.');
+ if(!code)return fail('اكتب رمز المدرسة العام أولاً.');
+ const btn=$('studentLoginBtn');if(btn)btn.disabled=true;
+ try{
+  const res=await schoolRpc('school_student_public',{p_code:code});
+  if(!res||!res.ok)return fail('رمز المدرسة العام غير صحيح، تأكد منه من إدارة مدرستك وحاول من جديد.');
+  publicStudentData=res;$('studentPublicCode').value='';$('studentLoginMsg').innerHTML='';
+  renderPublicStudent();return true;
+ }catch(e){return fail('تعذّر الاتصال بخادم المدارس، تأكد من الإنترنت وحاول من جديد.')}
+ finally{if(btn)btn.disabled=false}
+}
+function logoutStudentPublic(){
+ publicStudentData=null;
+ const card=$('publicStudentCard');if(card)card.style.display='none';
+ const login=$('loginCard');if(login)login.style.display='';
+ setLoginMode('student');window.scrollTo(0,0);return true;
+}
+function publicClassName(data,id){
+ const c=(data.classes||[]).find(x=>String(x.id)===String(id));
+ return c?c.name:'كل طلاب المدرسة';
+}
+function renderPublicStudent(){
+ const data=publicStudentData;if(!data)return;
+ const school=data.school||{},settings=data.settings||{};
+ const schoolName=settings.name||school.name||'مدرستي';
+ const notifsPublic=(data.notifs||[]).slice();
+ const exams=(data.examSchedule||[]).slice().sort((a,b)=>String(a.date+a.time).localeCompare(String(b.date+b.time)));
+ const toppers=data.publicToppers||[];
+ const medals=['🥇','🥈','🥉'];
+ $('publicStudentBody').innerHTML=
+ '<div class="session-row"><span><h2 style="margin:0">'+escHtml(settings.logo||'🏫')+' '+escHtml(schoolName)+'</h2><small class="hint">واجهة الطالب العامة'+(settings.year?' — السنة الدراسية '+escHtml(settings.year):'')+(school.is_demo?' — بيانات تجريبية':'')+'</small></span><button type="button" class="btn" onclick="logoutStudentPublic()">تسجيل الخروج</button></div>'+
+ '<div class="promo-box"><h3>تعلّم دروسك مع المُنّعَم للتعَلم</h3><p>دروس فيديو للمنهج الليبي لكل المراحل، مرتبة مع وقت كل درس في السنة الدراسية. حمّل التطبيق واشترك متى كنت جاهزاً، ولو بعد وقت.</p><a href="https://play.google.com/store/apps/details?id=ly.munnaam.app" target="_blank" rel="noopener">حمّل المُنّعَم للتعَلم من Google Play</a></div>'+
+ '<div class="public-section"><h3>🔔 ملاحظات المدرسة العامة</h3>'+
+ (notifsPublic.map(n=>'<div class="notif"><b>'+escHtml(n.t||'إعلان عام')+': '+escHtml(n.title||'')+'</b><br>'+escHtml(n.body||'')+'<br><small>'+escHtml(schoolName)+' — '+escHtml(n.target||publicClassName(data,n.classId))+'</small></div>').join('')||'<div class="note">لا ملاحظات عامة منشورة بعد.</div>')+'</div>'+
+ '<div class="public-section"><h3>📅 جدول الامتحانات</h3>'+
+ (exams.map(e=>'<div class="list-row" style="cursor:default"><span><b>'+escHtml(e.type||'امتحان')+' — '+escHtml(e.subject||'')+'</b><small>'+escHtml(publicClassName(data,e.classId))+' — '+escHtml(e.date||'')+' — الساعة '+escHtml(e.time||'')+'</small></span></div>').join('')||'<div class="note">لا امتحانات مجدولة بعد.</div>')+'</div>'+
+ '<div class="public-section"><h3>🏆 النتائج النهائية والأوائل</h3>'+
+ (toppers.map(g=>'<h4 style="margin:14px 0 8px">'+escHtml(g.gradeName||'')+'</h4>'+((g.students||[]).map((st,i)=>'<div class="list-row" style="cursor:default"><span>'+(medals[i]||((i+1)+'.'))+' <b>'+escHtml(st.name||'')+'</b><small>المجموع: '+escHtml(st.score)+' من '+escHtml(st.max)+' ('+escHtml(st.pct)+'%) — '+escHtml(st.appreciation||'')+'</small></span></div>').join('')||'<div class="note">لا نتائج منشورة لهذا الصف بعد.</div>')).join('')||'<div class="note">لا نتائج نهائية أو أوائل منشورة بعد.</div>')+'</div>'+
+ '<small class="hint">هذه واجهة عامة لكل طلاب المدرسة، ولا تعرض درجات خاصة أو أرقام هواتف أو بيانات أي طالب الشخصية.</small>';
+ $('loginCard').style.display='none';
+ $('sectionsCard').style.display='none';$('dashCard').style.display='none';$('schoolNameCard').style.display='none';
+ document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+ $('publicStudentCard').style.display='';
+ window.scrollTo(0,0);
+}
 function sendNotif(){
  const title=$('nTitle').value.trim(),body=$('nBody').value.trim();
  if(!title||!body){$('notifFormMsg').innerHTML='<div class="note">اكتب عنوان الإشعار ونصه أولاً.</div>';return}
+ if($('nTarget').value==='public'){
+  if(!canMonthly()){$('notifFormMsg').innerHTML='<div class="note">الإعلان العام للمدير والسكرتارية فقط.</div>';return}
+  notifs.unshift({t:'إعلان عام',title:title,body:body,target:'كل طلاب المدرسة',classId:null,public:true});
+  pendingNotifMsg='<div class="ok">نُشر الإعلان العام، وسيظهر لكل طالب يدخل واجهة الطالب برمز المدرسة العام.</div>';
+  $('nTitle').value='';$('nBody').value='';$('notifFormMsg').innerHTML='';goBack();return;
+ }
  const cid=+$('nTarget').value;
  const cls=notifClasses().find(c=>c.id===cid);
  if(!cls){$('notifFormMsg').innerHTML='<div class="note">اختر الفصل الذي تريد أن ترسل له الإشعار.</div>';return}
@@ -3070,13 +3181,19 @@ function generateAccountCode(excludeId){
 }
 function updateLoginUI(){
  const form=$('loginForm'),session=$('sessionBox');if(!form||!session)return;
+ const studentForm=$('studentLoginForm'),tabs=$('loginTabs');
+ if(publicStudentData){$('loginCard').style.display='none';return}
+ $('loginCard').style.display='';
  if(sessionInfo&&currentAccountId){
-  form.style.display='none';session.style.display='';
+  form.style.display='none';if(studentForm)studentForm.style.display='none';if(tabs)tabs.style.display='none';session.style.display='';
   session.innerHTML='<div class="session-row"><span>داخل بحساب <b>'+escHtml(sessionInfo.name||'')+'</b> — الدور: '+(ACCOUNT_ROLES[sessionInfo.role]||sessionInfo.role)+' — اسم الدخول: <span dir="ltr">'+escHtml(sessionInfo.username||'')+'</span>'+
   (sessionInfo.school&&sessionInfo.school.name?'<br><small class="hint">المدرسة: '+escHtml(sessionInfo.school.name)+(sessionInfo.school.code?' — الكود: <span dir="ltr">'+escHtml(sessionInfo.school.code)+'</span>':'')+(sessionInfo.school.is_demo?' — بيانات تجريبية':'')+'</small>':'')+
   '</span><button type="button" class="btn" onclick="logoutAccount()">تسجيل الخروج</button></div>';
  }else{
-  form.style.display='';session.style.display='none';session.innerHTML='';
+  if(tabs)tabs.style.display='';
+  form.style.display=loginMode==='employee'?'':'none';
+  if(studentForm)studentForm.style.display=loginMode==='student'?'':'none';
+  session.style.display='none';session.innerHTML='';
   const m=$('loginMsg');if(m&&loginMsg)m.innerHTML=loginMsg;
  }
  const sw=$('previewSwitcher');
@@ -3089,7 +3206,7 @@ function updateLoginUI(){
   }else{sw.style.display='none';sw.innerHTML=''}
  }
  const hint=$('roleHint');
- if(hint)hint.textContent=sessionInfo&&typeof ROLE_HINT!=='undefined'?ROLE_HINT[effectiveRole()]:'سجّل الدخول باسم الدخول والرمز الذي أصدرته لك الإدارة.';
+ if(hint)hint.textContent=sessionInfo&&typeof ROLE_HINT!=='undefined'?ROLE_HINT[effectiveRole()]:(loginMode==='student'?'واجهة الطالب العامة: ملاحظات المدرسة وجدول الامتحانات والنتائج النهائية والأوائل فقط.':'سجّل الدخول باسم الدخول والرمز الذي أصدرته لك الإدارة.');
  const demo=$('demoBadge');
  if(demo)demo.style.display=(sessionInfo&&sessionInfo.school&&sessionInfo.school.is_demo)?'':'none';
 }
@@ -3125,7 +3242,7 @@ async function loginAccount(){
 async function logoutAccount(){
  const token=sessionInfo?sessionInfo.token:null;
  stopSync();
- sessionInfo=null;currentAccountId=null;currentRole=null;previewRole='director';
+ sessionInfo=null;currentAccountId=null;currentRole=null;previewRole='director';publicStudentData=null;loginMode='employee';const _pc=$('publicStudentCard');if(_pc)_pc.style.display='none';
  CURRENT_TEACHER_ID=null;loginMsg='';
  try{sessionStorage.removeItem(SESSION_KEY)}catch(e){}
  const u=$('loginUsername'),c=$('loginCode');if(u)u.value='';if(c)c.value='';
@@ -3244,7 +3361,20 @@ const SCHOOL_STATE_KEYS=['classes','nextClassId','students','nextStudentId','not
  'feeStudents','staff','staffAtt','teacherSchedules','nextStaffId','distinguishedStudents',
  'studentGrades','studentExams','schoolSettings','studentProfiles','examSchedule','nextExamId',
  'permits','nextPermitId','officialSettingsByYearClass','lastOfficialYearByClass',
- 'certificateOverrides','staffAccounts','nextAccountId','attRecords'];
+ 'certificateOverrides','staffAccounts','nextAccountId','attRecords','publicStudentCode','publicToppers'];
+/* لقطة الأوائل العامة وحدها: الاسم والمجموع والتقدير لكل صف،
+   بلا هواتف ولا درجات مفصلة ولا أي بيانات خاصة. تُحسب من كشف
+   الدرجات نفسه عند كل حفظ من موظف مخوّل. */
+function buildPublicToppers(){
+ try{
+  return GRADES.map((gradeName,i)=>{
+   const ranking=classRanking(i+1).filter(r=>r.total&&r.total.max>0).slice(0,10);
+   return {grade:i+1,gradeName:gradeName,students:ranking.map(r=>({
+    name:r.s.n,score:r.total.score,max:r.total.max,pct:r.total.pct,
+    appreciation:appreciation(r.total.pct)}))};
+  }).filter(g=>g.students.length);
+ }catch(e){return []}
+}
 function collectSchoolState(){
  return {classes:classes,nextClassId:nextClassId,students:students,nextStudentId:nextStudentId,
   notifs:notifs,feeStudents:feeStudents,staff:staff,staffAtt:staffAtt,
@@ -3254,7 +3384,8 @@ function collectSchoolState(){
   examSchedule:examSchedule,nextExamId:nextExamId,permits:permits,nextPermitId:nextPermitId,
   officialSettingsByYearClass:officialSettingsByYearClass,
   lastOfficialYearByClass:lastOfficialYearByClass,certificateOverrides:certificateOverrides,
-  staffAccounts:staffAccounts,nextAccountId:nextAccountId,attRecords:attRecords};
+  staffAccounts:staffAccounts,nextAccountId:nextAccountId,attRecords:attRecords,
+  publicStudentCode:publicStudentCode,publicToppers:buildPublicToppers()};
 }
 /* حالة فارغة سليمة البنية لمدرسة حقيقية جديدة: صفوف 1-9 بلا طلاب،
    بلا أي بيانات توضيحية. */
@@ -3271,7 +3402,7 @@ function emptySchoolState(school){
    subjects:['لغة عربية','لغة إنجليزية','رياضيات','علوم','تربية إسلامية']},
   studentProfiles:{},examSchedule:[],nextExamId:1,permits:[],nextPermitId:1,
   officialSettingsByYearClass:{},lastOfficialYearByClass:{},certificateOverrides:{},
-  staffAccounts:[],nextAccountId:1,attRecords:{}};
+  staffAccounts:[],nextAccountId:1,attRecords:{},publicStudentCode:'',publicToppers:[]};
 }
 function _isArr(v){return Array.isArray(v)}
 function _isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -3306,6 +3437,7 @@ function applySchoolState(data){
  lastOfficialYearByClass=obj('lastOfficialYearByClass');
  certificateOverrides=obj('certificateOverrides');staffAccounts=arr('staffAccounts');
  attRecords=obj('attRecords');
+ publicStudentCode=typeof d.publicStudentCode==='string'?d.publicStudentCode:'';
  const ss=_isObj(d.schoolSettings)?d.schoolSettings:{};
  schoolSettings={
   name:ss.name||empty.schoolSettings.name,
