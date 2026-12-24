@@ -173,6 +173,7 @@ tr.group-row td{background:#e3f6fa;font-weight:800}
 .sched-table .day-name{font-weight:800;white-space:nowrap;background:#e3f6fa}
 .sched-lesson{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .sched-lesson .per{font-weight:800;color:#0399b5;white-space:nowrap}
+.sched-lesson select.sched-period{flex:0 1 150px;font-weight:800;color:#0399b5}
 .sched-lesson input{flex:1;min-width:110px}
 .sched-lesson select{flex:1;min-width:110px}
 .sched-del{border:1.5px solid var(--red);background:#fff;color:var(--red);border-radius:9px;padding:7px 10px;font-weight:800;cursor:pointer}
@@ -1423,7 +1424,9 @@ function printStaffSheet(id){
 
 /* ===== جداول حصص المعلمين: السكرتارية تدخلها، والمحاسبة تعتمدها في الكشف ===== */
 const SCHED_DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
-const PERIODS=['الحصة الأولى','الحصة الثانية','الحصة الثالثة','الحصة الرابعة','الحصة الخامسة','الحصة السادسة','الحصة السابعة','الحصة الثامنة'];
+const PERIODS=['الحصة الأولى','الحصة الثانية','الحصة الثالثة','الحصة الرابعة','الحصة الخامسة','الحصة السادسة','الحصة السابعة'];
+function lessonPeriod(l,i){const p=parseInt(l&&l.period,10);return (p>=1&&p<=7)?p:Math.min((i||0)+1,7)}
+function normalizeTeacherSchedules(){Object.values(teacherSchedules||{}).forEach(days=>{if(!days||typeof days!=='object')return;SCHED_DAYS.forEach(d=>{(days[d]||[]).forEach((l,i)=>{if(l&&typeof l==='object')l.period=lessonPeriod(l,i)})})})}
 function L(subject,cls){return{subject:subject,cls:cls}}
 /* جداول توضيحية مختلفة لمعلمين، من الأحد إلى الخميس */
 let teacherSchedules={
@@ -1482,7 +1485,7 @@ function teacherScheduleTable(t){
  const s=schedOf(t.id);
  let rows=SCHED_DAYS.map(day=>{
   const lessons=s[day]||[];
-  const cell=lessons.length?lessons.map((l,i)=>PERIODS[i]+': '+l.subject+' — '+l.cls).join('<br>'):'لا حصص هذا اليوم';
+  const cell=lessons.length?lessons.map((l,i)=>({l:l,p:lessonPeriod(l,i)})).sort((a,b)=>a.p-b.p).map(x=>PERIODS[x.p-1]+': '+x.l.subject+' — '+x.l.cls).join('<br>'):'لا حصص هذا اليوم';
   return '<tr><td class="day-name">'+day+'</td><td>'+cell+'</td><td>'+lessons.length+' حصة</td></tr>';
  }).join('');
  return '<table class="sched-table"><tr><th>اليوم</th><th>الحصص والفصول التي يعطيها فيها</th><th>عدد الحصص</th></tr>'+rows+
@@ -1518,12 +1521,12 @@ function renderSchedules(){
  SCHED_DAYS.forEach(d=>{if(!schedDraft.days[d])schedDraft.days[d]=[]});
  b.innerHTML='<button class="back" onclick="goBack()">→ رجوع إلى جداول المعلمين</button>'+
  '<h3 style="margin:0 0 4px;font-size:22px">جدول حصص '+t.n+teacherStarHTML(t)+' — '+t.subject+'</h3>'+
- '<small class="hint">أضف حصص كل يوم بمادتها وفصلها، ثم احفظ.</small>'+
+ '<small class="hint">أضف حصص كل يوم وحدّد رقم الحصة (الأولى إلى السابعة) ومادتها وفصلها، ثم احفظ.</small>'+
  SCHED_DAYS.map(day=>{
   const lessons=schedDraft.days[day];
   return '<div class="card" style="background:#fff;margin-top:12px"><h2>'+day+' — '+lessons.length+' حصة</h2>'+
   (lessons.map((l,i)=>
-   '<div class="sched-lesson"><span class="per">'+PERIODS[i]+'</span>'+
+   '<div class="sched-lesson"><select class="sched-period" data-day="'+day+'" data-i="'+i+'" aria-label="رقم الحصة">'+PERIODS.map((pn,pi)=>'<option value="'+(pi+1)+'"'+(lessonPeriod(l,i)===pi+1?' selected':'')+'>'+pn+'</option>').join('')+'</select>'+
    '<input class="sched-subj" data-day="'+day+'" data-i="'+i+'" value="'+l.subject.replace(/"/g,'&quot;')+'" placeholder="المادة" aria-label="مادة الحصة">'+
    '<select class="sched-cls" data-day="'+day+'" data-i="'+i+'" aria-label="الفصل الذي يعطيها فيه">'+
    GRADES.map(g=>'<option'+(g===l.cls?' selected':'')+'>'+g+'</option>').join('')+'</select>'+
@@ -1542,12 +1545,15 @@ function schedSyncDraft(){
  document.querySelectorAll('.sched-cls').forEach(sel=>{
   const l=schedDraft.days[sel.dataset.day][+sel.dataset.i];if(l)l.cls=sel.value;
  });
+ document.querySelectorAll('.sched-period').forEach(sel=>{
+  const l=schedDraft.days[sel.dataset.day][+sel.dataset.i];if(l)l.period=parseInt(sel.value,10)||1;
+ });
 }
 function schedAddLesson(day){
  schedSyncDraft();
  const t=staff.find(x=>x.id===schedDraft.id);
  const firstClass=t&&t.grades&&t.grades.length?GRADES[t.grades[0]-1]:GRADES[0];
- schedDraft.days[day].push({subject:t?t.subject:'',cls:firstClass});
+ const used=schedDraft.days[day].map((l,i)=>lessonPeriod(l,i));let per=1;while(per<=7&&used.includes(per))per++;if(per>7)per=7;schedDraft.days[day].push({subject:t?t.subject:'',cls:firstClass,period:per});
  renderSchedules();
 }
 function schedRemoveLesson(day,i){
@@ -1560,7 +1566,7 @@ function saveTeacherSchedule(){
  schedSyncDraft();
  const t=staff.find(x=>x.id===schedDraft.id);
  let empty=0;
- SCHED_DAYS.forEach(d=>{schedDraft.days[d]=schedDraft.days[d].filter(l=>{if(!l.subject){empty++;return false}return true})});
+ SCHED_DAYS.forEach(d=>{schedDraft.days[d]=schedDraft.days[d].filter(l=>{if(!l.subject){empty++;return false}return true});schedDraft.days[d].forEach((l,i)=>{l.period=lessonPeriod(l,i)});schedDraft.days[d].sort((a,b)=>a.period-b.period)});
  teacherSchedules[schedDraft.id]=JSON.parse(JSON.stringify(schedDraft.days));
  renderFees();
  renderSchedules();
@@ -3275,6 +3281,17 @@ function _nextId(v,list,key){
  let m=0;(list||[]).forEach(x=>{const id=Number(x&&x[key]);if(id>m)m=id});
  return m+1;
 }
+/* الصفوف 1-9 موجودة دائماً في طلابي والحضور وكل قائمة فصول، حتى الفارغة؛
+   يعمل مع حالة الخادم القائمة أيضاً لا البذرة فقط، دون حذف أي شعبة موجودة. */
+function ensureAllGradeClasses(){
+ if(!Array.isArray(classes))classes=[];
+ let maxId=classes.reduce((m,c)=>Math.max(m,Number(c&&c.id)||0),0);
+ GRADES.forEach((name,idx)=>{
+  if(!classes.some(c=>c&&classGrade(c)===idx+1))classes.push({id:++maxId,name:name});
+ });
+ classes.sort((a,b)=>((classGrade(a)||99)-(classGrade(b)||99))||((a.id||0)-(b.id||0)));
+ if(!(Number(nextClassId)>maxId))nextClassId=maxId+1;
+}
 function applySchoolState(data){
  const d=_isObj(data)?data:{};
  const empty=emptySchoolState(sessionInfo?sessionInfo.school:null);
@@ -3296,6 +3313,8 @@ function applySchoolState(data){
   year:ss.year||empty.schoolSettings.year,
   subjects:(_isArr(ss.subjects)&&ss.subjects.length)?ss.subjects:empty.schoolSettings.subjects};
  nextClassId=_nextId(d.nextClassId,classes,'id');
+ ensureAllGradeClasses();
+ normalizeTeacherSchedules();
  nextStudentId=_nextId(d.nextStudentId,students,'sid');
  nextStaffId=_nextId(d.nextStaffId,staff,'id');
  nextExamId=_nextId(d.nextExamId,examSchedule,'id');
@@ -3307,6 +3326,7 @@ function applySchoolState(data){
 }
 /* بذرة المدرسة التجريبية: حالة التطبيق التوضيحية الحالية كما هي،
    تُحفظ على الخادم فقط إن كانت data فارغة وseed_allowed=true. */
+ensureAllGradeClasses();normalizeTeacherSchedules();
 const SEED_SCHOOL_STATE=JSON.parse(JSON.stringify(collectSchoolState()));
 const DEMO_DASH_HTML=$('dashBody')?$('dashBody').innerHTML:'';
 function renderDash(){
