@@ -3212,13 +3212,15 @@ renderNotifs();renderClasses();renderFees();loadStaffAttendance();
 /* ===== لوحة الطلاب العامة: ما يراه الطالب بكود المدرسة في تطبيق المُنّعَم للتعَلم =====
    النشر صريح فقط: ملاحظات عامة تكتبها الإدارة هنا، وجدول الامتحانات والأوائل
    بمفتاحي نشر. لا بيانات خاصة ولا أرقام هواتف تخرج إلى اللوحة. */
-let publicBoard={notes:[],publishExams:false,publishResults:false,results:[]};
+let publicBoard={notes:[],publishExams:false,publishResults:false,results:[],publishDistinguished:false,distinguished:[]};
 let publicCodeCache=null,pendingBoardMsg='';
 function normalizePublicBoard(v){
  const b=_isObj(v)?v:{};
  return {notes:_isArr(b.notes)?b.notes.filter(n=>_isObj(n)&&n.title):[],
   publishExams:!!b.publishExams,publishResults:!!b.publishResults,
-  results:_isArr(b.results)?b.results:[]};
+  results:_isArr(b.results)?b.results:[],
+  publishDistinguished:!!b.publishDistinguished,
+  distinguished:_isArr(b.distinguished)?b.distinguished:[]};
 }
 function canPublicBoard(){return role==='director'||role==='secretary'}
 async function loadPublicCode(){
@@ -3240,13 +3242,36 @@ async function regeneratePublicCode(){
  }catch(e){pendingBoardMsg='<div class="note">تعذّر الاتصال بقاعدة المدارس، حاولي من جديد.</div>'}
  renderPublicBoard();return false;
 }
+function boardDistinguishedSnapshot(){
+ return distinguishedStudents.map(d=>{
+  const s=students.find(x=>x.sid===d.sid);
+  const t=staff.find(x=>x.id===d.teacherId);
+  if(!s)return null;
+  return {name:s.n,subject:d.subject||'',color:subjectStarColor(d.subject),
+   teacherName:t?t.n:'',className:className(d.classId||s.cid)};
+ }).filter(Boolean);
+}
 function boardResultsSnapshot(){
+ const prev={};
+ (publicBoard.results||[]).forEach(g=>(g.students||[]).forEach(st=>{prev[g.className+'|'+st.name]=st.status||''}));
  const out=[];
  GRADES.forEach((g,i)=>{
-  const top=classRanking(i+1).filter(r=>r.total.max>0).slice(0,5);
-  if(top.length)out.push({className:g,students:top.map(r=>({name:r.s.n,score:r.total.score,max:r.total.max,pct:r.total.pct}))});
+  const ranked=classRanking(i+1);
+  if(ranked.length)out.push({className:g,students:ranked.map((r,j)=>({
+   name:r.s.n,score:r.total.max>0?r.total.score:null,max:r.total.max>0?r.total.max:null,
+   pct:r.total.max>0?r.total.pct:null,
+   status:prev[g+'|'+r.s.n]||(j===0&&r.total.max>0?'الأول':(r.total.max>0?(r.total.pct>=50?'ناجح':'راسب'):''))}))});
  });
  return out;
+}
+function saveBoardResultStatuses(){
+ if(!canPublicBoard())return false;
+ document.querySelectorAll('[data-board-status]').forEach(inp=>{
+  const g=publicBoard.results[+inp.dataset.g],st=g&&g.students[+inp.dataset.s];
+  if(st)st.status=(inp.value||'').trim().slice(0,40);
+ });
+ pendingBoardMsg='<div class="ok">حُفظت نتائج الطلاب كما كتبتِها، وتظهر أمام أسمائهم في فصولهم بالواجهة العامة.</div>';
+ scheduleSave(300);renderPublicBoard();return true;
 }
 function renderPublicBoard(){
  const b=$('publicBoardBody');if(!b)return;
@@ -3255,16 +3280,24 @@ function renderPublicBoard(){
  const notes=publicBoard.notes;
  b.innerHTML='<button class="back" onclick="goBack()">→ رجوع للأقسام</button>'+
  '<h3 style="margin:0 0 4px">لوحة الطلاب العامة</h3>'+
- '<small class="hint">يدخلها أي طالب في مدرستك من تطبيق «المُنّعَم للتعَلم» بخيار «دخول بكود المدرسة»، ويرى فقط ما تنشرينه هنا: الملاحظات العامة وجدول الامتحانات والأوائل. لا بيانات خاصة ولا أرقام هواتف.</small>'+
+ '<small class="hint">يدخلها أي طالب في مدرستك من تطبيق «المُنّعَم للتعَلم» بخيار «دخول بكود المدرسة»، ويرى فقط ما تنشرينه هنا: الملاحظات العامة وجدول الامتحانات والنتائج والأوائل والطالب المميز هذا الشهر. لا بيانات خاصة ولا أرقام هواتف.</small>'+
  (pendingBoardMsg?'<div style="margin:10px 0">'+pendingBoardMsg+'</div>':'')+
  '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">كود المدرسة للطلاب</h3>'+
  '<p style="font-size:26px;font-weight:800;letter-spacing:1px;margin:4px 0">'+escHtml(publicCodeCache||'…')+'</p>'+
  '<small class="hint">وزّعي هذا الكود على طلاب المدرسة ليدخلوا به اللوحة العامة.</small>'+
  '<p><button class="btn" onclick="regeneratePublicCode()">إصدار كود جديد وإلغاء الحالي</button></p></div>'+
- '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">نشر جدول الامتحانات والأوائل</h3>'+
+ '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">نشر جدول الامتحانات والنتائج والأوائل والطالب المميز</h3>'+
  '<p><button class="btn'+(publicBoard.publishExams?' primary':'')+'" onclick="togglePublishExams()">'+(publicBoard.publishExams?'جدول الامتحانات منشور للطلاب ✓ — اضغطي لإلغاء النشر':'نشر جدول الامتحانات للطلاب')+'</button></p>'+
- '<p><button class="btn'+(publicBoard.publishResults?' primary':'')+'" onclick="togglePublishResults()">'+(publicBoard.publishResults?'الأوائل منشورون للطلاب ✓ — اضغطي لإلغاء النشر':'نشر الأوائل للطلاب')+'</button></p>'+
- '<small class="hint">الأوائل: أول خمسة في كل صف بالمجموع من كشف الدرجات، وتُحدَّث اللقطة عند كل نشر.</small></div>'+
+ '<p><button class="btn'+(publicBoard.publishResults?' primary':'')+'" onclick="togglePublishResults()">'+(publicBoard.publishResults?'النتائج والأوائل منشورة للطلاب ✓ — اضغطي لإلغاء النشر':'نشر النتائج والأوائل للطلاب')+'</button></p>'+
+ '<p><button class="btn'+(publicBoard.publishDistinguished?' primary':'')+'" onclick="togglePublishDistinguished()">'+(publicBoard.publishDistinguished?'الطالب المميز هذا الشهر منشور للطلاب ✓ — اضغطي لإلغاء النشر':'نشر الطالب المميز هذا الشهر للطلاب')+'</button></p>'+
+ '<small class="hint">النتائج والأوائل: كل طلاب الصف مرتبين بالمجموع من كشف الدرجات، وأمام كل طالب نتيجته كما تكتبينها أنتِ (ناجح/راسب/الأول أو أي نص قصير) فيراها في فصله بالواجهة العامة. الطالب المميز: الاسم والمادة ونجمتها الملونة واسم المعلم. تُحدَّث اللقطة عند كل نشر مع بقاء النتائج التي كتبتِها.</small>'+
+ (publicBoard.publishResults?'<h3 style="margin:14px 0 6px">نتائج الطلاب كما ستظهر أمام أسمائهم</h3>'+
+  publicBoard.results.map((g,gi)=>'<p style="font-weight:800;margin:10px 0 4px">'+escHtml(g.className)+'</p>'+
+   g.students.map((st,si)=>'<div class="list-row" style="cursor:default"><span><b>'+escHtml(st.name)+'</b>'+
+    (st.max!=null?'<small>'+st.score+' من '+st.max+' ('+st.pct+'%)</small>':'')+'</span>'+
+    '<input data-board-status data-g="'+gi+'" data-s="'+si+'" value="'+escHtml(st.status||'')+'" maxlength="40" placeholder="ناجح / راسب / الأول" style="width:150px"></div>').join('')).join('')+
+  '<p><button class="btn primary" onclick="saveBoardResultStatuses()">حفظ نتائج الطلاب ونشرها</button></p>':'')+
+ '</div>'+
  '<div class="card" style="background:#fff;margin-top:12px"><h3 style="margin:0 0 6px">ملاحظة عامة جديدة</h3>'+
  '<label>العنوان</label><input id="boardNoteTitle" placeholder="مثال: عطلة يوم الخميس">'+
  '<label>النص</label><textarea id="boardNoteBody" rows="3" placeholder="اكتبي الملاحظة كما سيراها كل الطلاب…"></textarea>'+
@@ -3288,7 +3321,14 @@ function togglePublishResults(){
  if(!canPublicBoard())return false;
  publicBoard.publishResults=!publicBoard.publishResults;
  if(publicBoard.publishResults)publicBoard.results=boardResultsSnapshot();
- pendingBoardMsg='<div class="ok">'+(publicBoard.publishResults?'نُشر الأوائل للطلاب في اللوحة العامة.':'أُلغي نشر الأوائل.')+'</div>';
+ pendingBoardMsg='<div class="ok">'+(publicBoard.publishResults?'نُشرت النتائج والأوائل للطلاب في اللوحة العامة، اكتبي نتيجة كل طالب أمام اسمه ثم احفظي.':'أُلغي نشر النتائج والأوائل.')+'</div>';
+ scheduleSave(300);renderPublicBoard();return true;
+}
+function togglePublishDistinguished(){
+ if(!canPublicBoard())return false;
+ publicBoard.publishDistinguished=!publicBoard.publishDistinguished;
+ if(publicBoard.publishDistinguished)publicBoard.distinguished=boardDistinguishedSnapshot();
+ pendingBoardMsg='<div class="ok">'+(publicBoard.publishDistinguished?'نُشر الطالب المميز هذا الشهر للطلاب في اللوحة العامة.':'أُلغي نشر الطالب المميز.')+'</div>';
  scheduleSave(300);renderPublicBoard();return true;
 }
 function addBoardNote(){
@@ -3376,7 +3416,7 @@ function emptySchoolState(school){
    subjects:['لغة عربية','لغة إنجليزية','رياضيات','علوم','تربية إسلامية']},
   studentProfiles:{},examSchedule:[],nextExamId:1,permits:[],nextPermitId:1,
   officialSettingsByYearClass:{},lastOfficialYearByClass:{},certificateOverrides:{},
-  staffAccounts:[],nextAccountId:1,attRecords:{},publicBoard:{notes:[],publishExams:false,publishResults:false,results:[]}};
+  staffAccounts:[],nextAccountId:1,attRecords:{},publicBoard:{notes:[],publishExams:false,publishResults:false,results:[],publishDistinguished:false,distinguished:[]}};
 }
 function _isArr(v){return Array.isArray(v)}
 function _isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
