@@ -1,7 +1,7 @@
 // منظومة إدارة المدرسة — Service Worker
 // يخزّن هيكل التطبيق فقط (الصفحة والأيقونات)، ولا يخزّن أي بيانات API:
 // طلبات RPC إلى مشروع «المنعم للمدارس» تمر من الشبكة دائماً.
-const CACHE = "munnaam-school-app-v1";
+const CACHE = "munnaam-school-app-v2";
 const SHELL = [
   "./",
   "./index.html",

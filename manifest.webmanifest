@@ -1,1 +1,27 @@
-{"background_color": "#04bddc", "description": "المُنّعَم للمدارس — منظومة إدارة المدرسة", "dir": "rtl", "display": "standalone", "icons": [{"purpose": "any", "sizes": "any", "src": "icon.svg", "type": "image/svg+xml"}, {"purpose": "maskable", "sizes": "any", "src": "icon.svg", "type": "image/svg+xml"}], "lang": "ar", "name": "المُنّعَم للمدارس", "orientation": "portrait", "scope": ".", "short_name": "المُنّعَم للمدارس", "start_url": ".", "theme_color": "#04bddc"}
+{
+  "background_color": "#7f1d1d",
+  "description": "المُنّعَم للمدارس — منظومة إدارة المدرسة",
+  "dir": "rtl",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "ar",
+  "name": "المُنّعَم للمدارس",
+  "orientation": "portrait",
+  "scope": ".",
+  "short_name": "المُنّعَم للمدارس",
+  "start_url": ".",
+  "theme_color": "#7f1d1d"
+}
